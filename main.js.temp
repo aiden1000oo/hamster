@@ -1,0 +1,149 @@
+// Start with default options
+kaplay();
+
+// Start with options
+kaplay({
+    width: 200,
+    height: 200,
+    background: "#d46eb3",
+    scale: 2,
+    canvas: document.getElementById("canvas"),
+});
+const obj = add([
+    (32, 32), // Draw this object as a rectangle
+    pos(10, 20), // Position this object in X: 10 and Y: 20
+    "shape", // Classify this object as "shape"
+]);
+onKeyDown("right", () => {
+    obj.move(200, 0); // Move the object while "right" key is held down [!code highlight]
+});
+
+const isShape = obj.is("shape"); // Check for tags [!code highlight]
+debug.log(isShape); // Log it on the screen
+kaplay();
+loadBean(); // Load the default sprite.
+
+scene("red_bean", () => {
+    add([
+        sprite("bean"),
+        color(RED),
+    ]);
+
+    onKeyPress(() => {
+        go("blue_bean");
+    });
+});
+
+scene("blue_bean", () => {
+    add([
+        sprite("bean"),
+        color(BLUE),
+    ]);
+});
+
+// Initial scene
+go("red_bean");
+// Runs every frame (normally 60 times per second)
+onUpdate(() => {
+    if (isKeyDown("h")) {
+        debug.log("hi");
+    }
+});
+
+// Runs when the space key is pressed
+onKeyPress("space", () => {
+    debug.log("spaced");
+});
+
+// Runs when an object with the tag "shape" is added
+onAdd("shape", () => {
+    debug.log("shaped");
+});
+// Runs every frame (normally 60 times per second)
+onUpdate(() => {
+    if (isKeyDown("h")) {
+        debug.log("hi");
+    }
+});
+
+// Runs when the space key is pressed
+onKeyPress("space", () => {
+    debug.log("spaced");
+});
+
+// Runs when an object with the tag "shape" is added
+onAdd("shape", () => {
+    debug.log("shaped");
+});
+const player = add([
+    rect(32, 32),
+    pos(80, 80),
+]);
+
+const head = player.add([
+    circle(16),
+    pos(16, -16), // relative to player position
+]);
+const bag = add([
+    sprite("bag"),
+]);
+const bag = add([
+    sprite("bag"),
+]);
+
+onKeyPress("space", () => {
+    destroy(bag); // [!code highlight] OR bag.destroy();
+});
+// Get a list with all game objects
+const allObjs = get("*");
+debug.log(allObjs.length);
+
+// Get a list of friends tagged objects and iterate over them
+get("friend").forEach((friend) => {
+    debug.log(friend.sprite, "is here!");
+});
+const bag = add([
+    sprite("bag"),
+]);
+
+// It adds a mini-bag to bag
+const miniBag = bag.add([
+    sprite("bag"),
+    scale(0.8),
+    pos(40, 40),
+]);
+
+// Now our original Bag is a grandfather...
+const superMiniBag = miniBag.add([
+    sprite("bag"),
+    scale(0.6),
+    pos(40, 40),
+    "favorite", // ...And the favorite
+]);
+miniBag.remove(superMiniBag) // bye
+bag.remove(miniBag); // bye
+bag.get("*"); // Get all children [2]
+// We can pass recursive: true for getting descendants too
+bag.get("favorite", {
+    recursive: true
+}); // The favorite! [superMiniBag] 
+function makeCakeComps() {
+    return [
+        rect(6, 18),
+        pos(80, 80),
+        color(0.5, 0.5, 1),
+    ];
+}
+
+const cake = add(makeCakeComps());
+const player = add([
+    // rect(width, height) comp draws a rectangle in the obj
+    rect(40, 60),
+    // pos(x, y) comp sets the obj position
+    pos(10, 10),
+]);
+
+// method given by pos() comp
+player.move(100, 0); // moves the player 100px to the right
+// property given by rect() comp
+debug.log(player.height); // will log 60
