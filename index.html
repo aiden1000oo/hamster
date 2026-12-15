@@ -1,19 +1,2174 @@
-<html>
+<!DOCTYPE html>
+<html lang="en">
 <head>
-  <script src="https://unpkg.com/kaplay@3001.0.19/dist/kaplay.js"></script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Super Mario Galaxy: Matter Cosmos</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Load Matter.js from raw GitHub URL with automatic CDN fallback -->
+  <script src="https://raw.githubusercontent.com/liabru/matter-js/refs/heads/master/build/matter.js"
+          onerror="this.onerror=null;this.src='https://cdn.jsdelivr.net/npm/matter-js@0.20.0/build/matter.min.js';"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;800;900&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #040511;
+      font-family: 'Fredoka', 'Nunito', sans-serif;
+      color: #ffffff;
+    }
+    canvas#gameCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    .cosmic-panel {
+      background: linear-gradient(145deg, rgba(16, 23, 54, 0.88), rgba(8, 12, 32, 0.94));
+      backdrop-filter: blur(12px);
+      border: 2px solid rgba(130, 195, 255, 0.35);
+      box-shadow: 0 12px 35px rgba(0, 0, 0, 0.65), inset 0 0 20px rgba(96, 165, 250, 0.15);
+    }
+    .star-btn {
+      background: linear-gradient(180deg, #ffd84d 0%, #f59e0b 100%);
+      color: #271500;
+      border: 2px solid #fff7c2;
+      box-shadow: 0 5px 0 #b45309, 0 10px 20px rgba(245, 158, 11, 0.45);
+      transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.12s ease;
+    }
+    .star-btn:hover {
+      transform: translateY(-2px);
+      filter: brightness(1.07);
+    }
+    .star-btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 2px 0 #b45309, 0 4px 10px rgba(245, 158, 11, 0.35);
+    }
+    .cosmic-btn {
+      background: linear-gradient(180deg, #3b82f6 0%, #1d4ed8 100%);
+      color: #ffffff;
+      border: 2px solid #93c5fd;
+      box-shadow: 0 4px 0 #1e3a8a, 0 8px 16px rgba(29, 78, 216, 0.4);
+      transition: transform 0.12s ease, filter 0.12s ease;
+    }
+    .cosmic-btn:hover {
+      transform: translateY(-2px);
+      filter: brightness(1.1);
+    }
+    .cosmic-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 2px 0 #1e3a8a;
+    }
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px) rotate(-1deg); }
+      50% { transform: translateY(-8px) rotate(1deg); }
+    }
+    .float-title {
+      animation: floatSlow 3.6s ease-in-out infinite;
+    }
+    .text-glow-gold {
+      text-shadow: 0 3px 0 #78350f, 0 0 20px rgba(251, 191, 36, 0.85);
+    }
+    .text-glow-cyan {
+      text-shadow: 0 2px 0 #0c4a6e, 0 0 14px rgba(56, 189, 248, 0.8);
+    }
+  </style>
 </head>
-
 <body>
-  <script>
-    kaplay();
-    kaplay({
-      width: 200,
-      height: 200,
-      background: "#00000000",
-      scale: 2,
-      canvas: document.getElementById("canvas"),
+
+  <!-- Main Interactive Game Canvas -->
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- Top HUD Overlay -->
+  <div id="hudOverlay" class="fixed top-0 left-0 right-0 pointer-events-none p-3 sm:p-4 flex flex-wrap items-start justify-between gap-2 z-20 hidden">
+    <!-- Left HUD: Galaxy Name, Star Bits & Lives -->
+    <div class="flex flex-col gap-2">
+      <div class="cosmic-panel rounded-2xl px-3.5 py-2 flex items-center gap-3 pointer-events-auto">
+        <button id="btnMenuOpen" class="cosmic-btn rounded-xl px-3 py-1.5 text-xs sm:text-sm font-bold flex items-center gap-1.5 cursor-pointer" title="Galaxy Select">
+          <span>🌌</span>
+          <span class="hidden sm:inline">Galaxies</span>
+        </button>
+        <div>
+          <div id="hudGalaxyTitle" class="text-sm sm:text-base font-extrabold tracking-wide text-amber-300 leading-tight">Good Egg Galaxy</div>
+          <div id="hudObjective" class="text-[11px] sm:text-xs text-sky-200 opacity-90">Reach the Power Star!</div>
+        </div>
+      </div>
+
+      <!-- Counters Row -->
+      <div class="flex items-center gap-2">
+        <!-- Mario Lives -->
+        <div class="cosmic-panel rounded-full px-3 py-1 flex items-center gap-1.5 text-sm font-extrabold">
+          <span class="inline-block w-5 h-5 rounded-full bg-red-600 border border-white text-[11px] flex items-center justify-center shadow">M</span>
+          <span class="text-red-300">×</span>
+          <span id="hudLives" class="text-white">4</span>
+        </div>
+        <!-- Star Bits -->
+        <div class="cosmic-panel rounded-full px-3 py-1 flex items-center gap-1.5 text-sm font-extrabold">
+          <span class="text-base">✨</span>
+          <span id="hudStarBits" class="text-yellow-300">0</span>
+        </div>
+        <!-- Power Stars -->
+        <div class="cosmic-panel rounded-full px-3 py-1 flex items-center gap-1.5 text-sm font-extrabold">
+          <span class="text-base">⭐</span>
+          <span id="hudStars" class="text-amber-300">0/3</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Center Toast Banner (Non-blocking notifications) -->
+    <div id="toastBanner" class="hidden cosmic-panel rounded-2xl px-5 py-2.5 text-center border-amber-300/70 transition-all duration-300 transform scale-95 opacity-0">
+      <div id="toastTitle" class="text-base sm:text-lg font-extrabold text-amber-300 text-glow-gold">POWER STAR!</div>
+      <div id="toastSub" class="text-xs sm:text-sm text-sky-100">You got a Power Star!</div>
+    </div>
+
+    <!-- Right HUD: SMG Health Wedge Pie + Audio & Reset -->
+    <div class="flex items-center gap-2 sm:gap-3 pointer-events-auto">
+      <button id="btnAudioToggle" class="cosmic-panel hover:bg-slate-800/90 rounded-2xl p-2.5 text-lg cursor-pointer transition" title="Toggle Cosmic Music & SFX">
+        🔊
+      </button>
+      <button id="btnRestartLevel" class="cosmic-panel hover:bg-slate-800/90 rounded-2xl px-3 py-2 text-xs sm:text-sm font-bold text-sky-200 cursor-pointer transition" title="Restart Galaxy">
+        ↻ Reset
+      </button>
+      <!-- SVG SMG Life Wedge Meter -->
+      <div class="cosmic-panel rounded-2xl p-1.5 sm:p-2 flex flex-col items-center">
+        <svg id="healthPieSvg" width="56" height="56" viewBox="0 0 64 64" class="drop-shadow-md">
+          <circle cx="32" cy="32" r="29" fill="#0f172a" stroke="#93c5fd" stroke-width="2.5"/>
+          <g id="healthWedgesGroup"></g>
+          <circle cx="32" cy="32" r="9" fill="#1e293b" stroke="#e2e8f0" stroke-width="2"/>
+          <text id="healthNumberText" x="32" y="36" text-anchor="middle" fill="#ffffff" font-size="12" font-weight="900">3</text>
+        </svg>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom Control Legend (Desktop) -->
+  <div id="controlsLegend" class="hidden md:flex fixed bottom-3 left-1/2 -translate-x-1/2 z-20 pointer-events-none cosmic-panel rounded-full px-5 py-1.5 items-center gap-5 text-xs text-sky-100/90 font-semibold">
+    <span><strong class="text-amber-300">A / D / ◀ ▶</strong> Orbit Run</span>
+    <span><strong class="text-emerald-300">W / Space / ▲</strong> Jump (Double/Triple)</span>
+    <span><strong class="text-cyan-300">Shift / X / E</strong> Luma Star Spin</span>
+    <span><strong class="text-yellow-300">Touch / Spin</strong> Launch Star</span>
+  </div>
+
+  <!-- Mobile / Touch Controls Overlay -->
+  <div id="touchControls" class="fixed bottom-4 left-0 right-0 px-4 flex justify-between items-end z-20 pointer-events-none md:hidden hidden">
+    <!-- Left / Right D-Pad -->
+    <div class="flex gap-3 pointer-events-auto">
+      <button id="touchLeft" class="w-16 h-16 rounded-full cosmic-panel active:bg-sky-500/50 flex items-center justify-center text-2xl font-black shadow-lg">◀</button>
+      <button id="touchRight" class="w-16 h-16 rounded-full cosmic-panel active:bg-sky-500/50 flex items-center justify-center text-2xl font-black shadow-lg">▶</button>
+    </div>
+    <!-- Spin & Jump -->
+    <div class="flex gap-3 pointer-events-auto">
+      <button id="touchSpin" class="w-16 h-16 rounded-full bg-cyan-500/80 border-2 border-cyan-200 active:scale-95 flex flex-col items-center justify-center text-xs font-black shadow-lg">
+        <span class="text-lg">💫</span>
+        <span>SPIN</span>
+      </button>
+      <button id="touchJump" class="w-16 h-16 rounded-full bg-amber-500/85 border-2 border-yellow-200 text-slate-950 active:scale-95 flex flex-col items-center justify-center text-xs font-black shadow-lg">
+        <span class="text-lg">⬆️</span>
+        <span>JUMP</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Title / Galaxy Select Modal -->
+  <div id="galaxyMenuModal" class="fixed inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-md">
+    <div class="cosmic-panel rounded-3xl max-w-3xl w-full p-6 sm:p-8 text-center relative overflow-hidden">
+      <!-- Decorative corner stars -->
+      <div class="text-xs uppercase tracking-[0.28em] text-cyan-300 font-bold mb-1">Matter.js Radial Gravity Engine</div>
+      <h1 class="float-title text-3xl sm:text-5xl font-black tracking-tight text-amber-300 text-glow-gold mb-2">
+        SUPER MARIO GALAXY
+      </h1>
+      <div class="text-sm sm:text-base font-bold text-sky-200 mb-6 text-glow-cyan">
+        MATTER COSMOS • 1 + 2 EDITION
+      </div>
+
+      <!-- Galaxy Cards Grid -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6 text-left">
+        <!-- Galaxy 1 -->
+        <button data-galaxy="0" class="galaxy-card group cosmic-panel hover:border-amber-300 rounded-2xl p-4 transition-all hover:-translate-y-1 cursor-pointer flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-black uppercase px-2.5 py-0.5 rounded-full bg-emerald-500/25 text-emerald-300 border border-emerald-400/40">Galaxy 1</span>
+              <span id="cardStar0" class="text-lg">☆</span>
+            </div>
+            <h3 class="text-lg font-extrabold text-white group-hover:text-amber-300 transition">Good Egg & Gateway</h3>
+            <p class="text-xs text-sky-200/80 mt-1 leading-relaxed">
+              Grassy home planetoid, orbiting Star Bit moon, Launch Star slingshot, and Goomba canyon!
+            </p>
+          </div>
+          <div class="mt-4 pt-2 border-t border-sky-400/20 flex items-center justify-between text-xs font-bold text-amber-300">
+            <span>Launch →</span>
+            <span>🌱 🌙 ⭐</span>
+          </div>
+        </button>
+
+        <!-- Galaxy 2 -->
+        <button data-galaxy="1" class="galaxy-card group cosmic-panel hover:border-amber-300 rounded-2xl p-4 transition-all hover:-translate-y-1 cursor-pointer flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-black uppercase px-2.5 py-0.5 rounded-full bg-sky-500/25 text-sky-300 border border-sky-400/40">Galaxy 2</span>
+              <span id="cardStar1" class="text-lg">☆</span>
+            </div>
+            <h3 class="text-lg font-extrabold text-white group-hover:text-amber-300 transition">Starship Mario & Boss</h3>
+            <p class="text-xs text-sky-200/80 mt-1 leading-relaxed">
+              Board Starship Mario, ride twin gravity moons, and Star Spin meteor boulders at King Kaliente Jr.!
+            </p>
+          </div>
+          <div class="mt-4 pt-2 border-t border-sky-400/20 flex items-center justify-between text-xs font-bold text-amber-300">
+            <span>Launch →</span>
+            <span>🚀 ☄️ 👑</span>
+          </div>
+        </button>
+
+        <!-- Galaxy 3 -->
+        <button data-galaxy="2" class="galaxy-card group cosmic-panel hover:border-amber-300 rounded-2xl p-4 transition-all hover:-translate-y-1 cursor-pointer flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-black uppercase px-2.5 py-0.5 rounded-full bg-rose-500/25 text-rose-300 border border-rose-400/40">Galaxy 3</span>
+              <span id="cardStar2" class="text-lg">☆</span>
+            </div>
+            <h3 class="text-lg font-extrabold text-white group-hover:text-amber-300 transition">Melty Molten & Observatory</h3>
+            <p class="text-xs text-sky-200/80 mt-1 leading-relaxed">
+              Skating ice moons, volcanic magma planets, a central Black Hole singularity, and the Grand Star!
+            </p>
+          </div>
+          <div class="mt-4 pt-2 border-t border-sky-400/20 flex items-center justify-between text-xs font-bold text-amber-300">
+            <span>Launch →</span>
+            <span>🌋 ❄️ 🕳️</span>
+          </div>
+        </button>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-center gap-3">
+        <button id="btnQuickPlay" class="star-btn rounded-2xl px-8 py-3 text-base sm:text-lg font-black tracking-wide cursor-pointer">
+          🚀 BLAST OFF!
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Stage Clear / Game Over Modal -->
+  <div id="resultModal" class="fixed inset-0 z-30 hidden items-center justify-center p-4 bg-slate-950/75 backdrop-blur-md">
+    <div class="cosmic-panel rounded-3xl max-w-md w-full p-7 text-center">
+      <div id="resultBadge" class="text-5xl mb-2">⭐</div>
+      <h2 id="resultTitle" class="text-2xl sm:text-3xl font-black text-amber-300 text-glow-gold mb-2">YOU GOT A STAR!</h2>
+      <p id="resultDesc" class="text-sm text-sky-100 mb-6">Galaxy cleared! Ready to fly to the next cosmos?</p>
+      <div class="flex flex-col sm:flex-row gap-3 justify-center">
+        <button id="btnResultNext" class="star-btn rounded-2xl px-6 py-3 font-black text-base cursor-pointer">
+          Next Galaxy →
+        </button>
+        <button id="btnResultMenu" class="cosmic-btn rounded-2xl px-5 py-3 font-bold text-sm cursor-pointer">
+          Galaxy Select
+        </button>
+      </div>
+    </div>
+  </div>
+
+<script>
+/**
+ * ============================================================================
+ * SUPER MARIO GALAXY: MATTER COSMOS
+ * A 2D Radial-Gravity Space Platformer built with Matter.js + HTML5 Canvas
+ * ============================================================================
+ */
+
+window.addEventListener('load', () => {
+  // Verify Matter.js loaded cleanly
+  if (typeof Matter === 'undefined') {
+    document.body.innerHTML = '<div style="color:white;padding:2rem;text-align:center;">Failed to load Matter.js physics library. Please check your connection and refresh.</div>';
+    return;
+  }
+
+  const { Engine, World, Bodies, Body, Events, Composite, Vector } = Matter;
+
+  // ==========================================================================
+  // 1. PROCEDURAL WEB AUDIO ENGINE (COSMIC SYNTH & SFX)
+  // ==========================================================================
+  class SpaceAudioEngine {
+    constructor() {
+      this.ctx = null;
+      this.muted = false;
+      this.bgmInterval = null;
+      this.step = 0;
+      this.currentTheme = 0;
+    }
+
+    init() {
+      if (!this.ctx) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        this.ctx = new AudioCtx();
+      }
+      if (this.ctx.state === 'suspended') {
+        this.ctx.resume();
+      }
+    }
+
+    toggleMute() {
+      this.muted = !this.muted;
+      const btn = document.getElementById('btnAudioToggle');
+      if (btn) btn.textContent = this.muted ? '🔇' : '🔊';
+      if (this.muted) {
+        this.stopMusic();
+      } else {
+        this.init();
+        this.startMusic(this.currentTheme);
+      }
+    }
+
+    playTone(freq, type = 'sine', duration = 0.2, volume = 0.14, slideTo = null, delay = 0) {
+      if (this.muted) return;
+      this.init();
+      const now = this.ctx.currentTime + delay;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      if (slideTo) {
+        osc.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), now + duration);
+      }
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(volume, now + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0008, now + duration);
+
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + duration + 0.02);
+    }
+
+    playJump(jumpCombo = 1) {
+      const base = jumpCombo === 1 ? 330 : jumpCombo === 2 ? 440 : 587;
+      this.playTone(base, 'triangle', 0.22, 0.16, base * 1.85);
+      if (jumpCombo === 3) {
+        this.playTone(880, 'sine', 0.28, 0.12, 1320, 0.05);
+      }
+    }
+
+    playSpin() {
+      // Luma twinkle + spin whoosh
+      const notes = [784, 1046.5, 1318.5, 1568];
+      notes.forEach((n, idx) => {
+        this.playTone(n, 'sine', 0.14, 0.1, n * 1.15, idx * 0.032);
+      });
+    }
+
+    playStarBit() {
+      const pentatonic = [587.33, 659.25, 783.99, 880, 1046.5, 1174.66];
+      const f = pentatonic[Math.floor(Math.random() * pentatonic.length)];
+      this.playTone(f, 'sine', 0.18, 0.12, f * 1.25);
+    }
+
+    playLaunchStar() {
+      this.playTone(261.63, 'sawtooth', 0.55, 0.12, 1046.5);
+      this.playTone(523.25, 'sine', 0.65, 0.15, 1567.98, 0.05);
+    }
+
+    playStomp() {
+      this.playTone(220, 'square', 0.14, 0.14, 90);
+      this.playTone(523.25, 'triangle', 0.15, 0.12, 784, 0.05);
+    }
+
+    playDamage() {
+      this.playTone(280, 'sawtooth', 0.35, 0.18, 85);
+      this.playTone(210, 'square', 0.35, 0.14, 65, 0.06);
+    }
+
+    playHeal() {
+      [523.25, 659.25, 783.99, 1046.5].forEach((n, i) => {
+        this.playTone(n, 'triangle', 0.2, 0.13, null, i * 0.06);
+      });
+    }
+
+    playBossHit() {
+      this.playTone(140, 'sawtooth', 0.45, 0.22, 48);
+      this.playTone(622.25, 'triangle', 0.3, 0.14, 880, 0.08);
+    }
+
+    playStarFanfare() {
+      const melody = [
+        { f: 523.25, d: 0.14, t: 0.00 },
+        { f: 659.25, d: 0.14, t: 0.13 },
+        { f: 783.99, d: 0.14, t: 0.26 },
+        { f: 1046.5, d: 0.35, t: 0.39 },
+        { f: 783.99, d: 0.16, t: 0.76 },
+        { f: 1046.5, d: 0.65, t: 0.94 }
+      ];
+      melody.forEach(m => this.playTone(m.f, 'triangle', m.d, 0.18, null, m.t));
+    }
+
+    startMusic(themeIndex = 0) {
+      this.currentTheme = themeIndex;
+      this.stopMusic();
+      if (this.muted) return;
+      this.init();
+
+      // Waltz-like 3/4 cosmic arpeggio inspired by Gusty Garden / Observatory
+      const themes = [
+        // Galaxy 1: Bright orchestral waltz in C Major / A Minor
+        [261.63, 329.63, 392.00, 523.25, 392.00, 329.63, 220.00, 261.63, 329.63, 440.00, 329.63, 261.63],
+        // Galaxy 2: Adventurous Starship Lydian motif
+        [293.66, 369.99, 440.00, 587.33, 659.25, 440.00, 329.63, 415.30, 493.88, 659.25, 493.88, 415.30],
+        // Galaxy 3: Dramatic Melty Molten minor cosmos
+        [220.00, 261.63, 329.63, 415.30, 329.63, 261.63, 196.00, 246.94, 293.66, 392.00, 293.66, 246.94]
+      ];
+      const seq = themes[themeIndex % themes.length];
+      this.step = 0;
+
+      this.bgmInterval = setInterval(() => {
+        if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
+        const note = seq[this.step % seq.length];
+        this.playTone(note, 'sine', 0.36, 0.045);
+        if (this.step % 3 === 0) {
+          this.playTone(note * 0.5, 'triangle', 0.48, 0.04);
+        }
+        this.step++;
+      }, 290);
+    }
+
+    stopMusic() {
+      if (this.bgmInterval) {
+        clearInterval(this.bgmInterval);
+        this.bgmInterval = null;
+      }
+    }
+  }
+
+  const audio = new SpaceAudioEngine();
+
+  // ==========================================================================
+  // 2. CANVAS SETUP & PARALLAX STARFIELD
+  // ==========================================================================
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+
+  let viewWidth = window.innerWidth;
+  let viewHeight = window.innerHeight;
+
+  function resizeCanvas() {
+    viewWidth = window.innerWidth;
+    viewHeight = window.innerHeight;
+    canvas.width = viewWidth;
+    canvas.height = viewHeight;
+  }
+  window.addEventListener('resize', resizeCanvas);
+  resizeCanvas();
+
+  // Procedural multi-layer parallax stars & nebulae
+  const bgStars = Array.from({ length: 220 }, (_, i) => ({
+    x: (Math.sin(i * 91.7) * 0.5 + 0.5),
+    y: (Math.cos(i * 47.3) * 0.5 + 0.5),
+    size: (i % 3 === 0) ? 2.3 : (i % 2 === 0 ? 1.5 : 0.9),
+    depth: 0.05 + (i % 5) * 0.04,
+    twinkleOffset: i * 0.7,
+    hue: i % 7 === 0 ? '#fde68a' : (i % 5 === 0 ? '#bae6fd' : '#ffffff')
+  }));
+
+  const shootingStars = [];
+
+  // ==========================================================================
+  // 3. GAME STATE & MATTER.JS WORLD CONFIGURATION
+  // ==========================================================================
+  let engine = Engine.create();
+  // Disable uniform downward gravity! We apply custom radial planetary gravity.
+  engine.gravity.x = 0;
+  engine.gravity.y = 0;
+
+  const gameState = {
+    started: false,
+    paused: false,
+    galaxyIndex: 0,
+    starsCollected: [false, false, false],
+    starBits: 0,
+    lives: 4,
+    hp: 3,
+    maxHp: 3,
+    camera: { x: 0, y: 0, zoom: 1, targetZoom: 1, shake: 0 },
+    player: null,
+    planetoids: [],
+    enemies: [],
+    collectibles: [],
+    launchStars: [],
+    boulders: [],
+    hazards: [],
+    particles: [],
+    boss: null,
+    time: 0,
+    levelWon: false
+  };
+
+  // Input state
+  const keys = {
+    left: false,
+    right: false,
+    jump: false,
+    jumpJustPressed: false,
+    spinJustPressed: false
+  };
+
+  // ==========================================================================
+  // 4. GALAXY LEVEL DEFINITIONS (3 FULL GALAXIES)
+  // ==========================================================================
+  const GALAXIES = [
+    // ------------------------------------------------------------------------
+    // GALAXY 1: GOOD EGG & GATEWAY PLANETOIDS
+    // ------------------------------------------------------------------------
+    {
+      name: 'Good Egg & Gateway',
+      objective: 'Launch across the cosmos & claim the Power Star!',
+      bgColors: ['#06091e', '#101d42', '#090d24'],
+      spawn: { x: 0, y: -235 },
+      planetoids: [
+        // Starting lush grassy planetoid
+        {
+          id: 'home', x: 0, y: 0, radius: 195, gravityRadius: 520, gravityStrength: 0.00115,
+          theme: 'grass', friction: 0.05, trees: [-0.4, 0.35, 2.7],
+          lavaArcs: [{ start: 1.35, end: 1.82 }] // Bottom magma pool hazard
+        },
+        // Orbiting Star Bit Moon
+        {
+          id: 'moon1', x: 460, y: -260, radius: 82, gravityRadius: 270, gravityStrength: 0.00095,
+          theme: 'stone', orbitCenter: { x: 0, y: 0 }, orbitRadius: 520, orbitSpeed: 0.0055, orbitAngle: -0.52
+        },
+        // Secondary Wooden / Garden Planetoid
+        {
+          id: 'garden', x: 1080, y: -220, radius: 220, gravityRadius: 580, gravityStrength: 0.00118,
+          theme: 'wood', trees: [-1.57, -0.8, 0.8, 2.3],
+          lavaArcs: []
+        },
+        // Upper Crystal Summit Planetoid with Power Star
+        {
+          id: 'summit', x: 1850, y: -620, radius: 145, gravityRadius: 460, gravityStrength: 0.00112,
+          theme: 'crystal', trees: [],
+          lavaArcs: []
+        }
+      ],
+      launchStars: [
+        // Launch from Home Planetoid to Garden Planetoid
+        { x: 255, y: -155, targetX: 980, targetY: -430, color: '#fbbf24' },
+        // Launch from Garden Planetoid to Crystal Summit
+        { x: 1330, y: -340, targetX: 1790, targetY: -790, color: '#38bdf8' }
+      ],
+      enemies: [
+        { type: 'goomba', planetIndex: 0, angle: -2.2, speed: 0.012 },
+        { type: 'goomba', planetIndex: 2, angle: -1.1, speed: 0.014 },
+        { type: 'goomba', planetIndex: 2, angle: 0.4, speed: -0.013 },
+        { type: 'goomba', planetIndex: 3, angle: 0.2, speed: 0.015 }
+      ],
+      collectibles: [
+        // Ring of Star Bits around Home Planet
+        ...Array.from({ length: 10 }, (_, i) => ({
+          type: 'starbit', planetIndex: 0, angle: (i / 10) * Math.PI * 2, altitude: 34, colorIdx: i
+        })),
+        // Star Bits on Orbiting Moon
+        ...Array.from({ length: 6 }, (_, i) => ({
+          type: 'starbit', planetIndex: 1, angle: (i / 6) * Math.PI * 2, altitude: 28, colorIdx: i + 2
+        })),
+        // Life Mushroom on Garden Planet
+        { type: 'lifeshroom', planetIndex: 2, angle: 1.57, altitude: 26 },
+        // Star Bits on Garden Planet
+        ...Array.from({ length: 8 }, (_, i) => ({
+          type: 'starbit', planetIndex: 2, angle: -2.4 + i * 0.45, altitude: 34, colorIdx: i + 1
+        })),
+        // Goal Power Star at top of Crystal Summit
+        { type: 'powerstar', planetIndex: 3, angle: -1.57, altitude: 52 }
+      ],
+      boulders: []
+    },
+
+    // ------------------------------------------------------------------------
+    // GALAXY 2: STARSHIP MARIO & KING KALIENTE JR. BOSS ARENA
+    // ------------------------------------------------------------------------
+    {
+      name: 'Starship Mario & Boss',
+      objective: 'Spin meteor boulders into King Kaliente Jr. (3 hits)!',
+      bgColors: ['#090624', '#1e1147', '#0c0829'],
+      spawn: { x: 0, y: -210 },
+      planetoids: [
+        // Starship Mario Planetoid
+        {
+          id: 'starship', x: 0, y: 0, radius: 170, gravityRadius: 490, gravityStrength: 0.00115,
+          theme: 'starship', trees: [-1.2, -1.9], lavaArcs: []
+        },
+        // Twin Asteroid Stepping Stones
+        {
+          id: 'asteroidA', x: 640, y: -180, radius: 110, gravityRadius: 360, gravityStrength: 0.00105,
+          theme: 'stone', lavaArcs: [{ start: 1.2, end: 1.9 }]
+        },
+        {
+          id: 'asteroidB', x: 1040, y: 120, radius: 115, gravityRadius: 360, gravityStrength: 0.00105,
+          theme: 'crystal', lavaArcs: []
+        },
+        // Boss Arena Planetoid (Lava-rimmed Magma Core)
+        {
+          id: 'bossArena', x: 1820, y: -120, radius: 265, gravityRadius: 680, gravityStrength: 0.00122,
+          theme: 'boss', trees: [], lavaArcs: [{ start: 1.35, end: 1.8 }]
+        }
+      ],
+      launchStars: [
+        { x: 225, y: -95, targetX: 600, targetY: -320, color: '#fbbf24' },
+        { x: 1185, y: 40, targetX: 1680, targetY: -390, color: '#f43f5e' }
+      ],
+      enemies: [
+        { type: 'goomba', planetIndex: 1, angle: -1.5, speed: 0.015 },
+        { type: 'goomba', planetIndex: 2, angle: -1.5, speed: -0.015 }
+      ],
+      collectibles: [
+        ...Array.from({ length: 8 }, (_, i) => ({
+          type: 'starbit', planetIndex: 0, angle: (i / 8) * Math.PI * 2, altitude: 32, colorIdx: i
+        })),
+        { type: '1up', planetIndex: 1, angle: -1.57, altitude: 30 },
+        { type: 'lifeshroom', planetIndex: 2, angle: -1.57, altitude: 30 },
+        ...Array.from({ length: 10 }, (_, i) => ({
+          type: 'starbit', planetIndex: 3, angle: (i / 10) * Math.PI * 2, altitude: 36, colorIdx: i + 3
+        }))
+      ],
+      boulders: [
+        { planetIndex: 3, angle: -0.6, altitude: 35 },
+        { planetIndex: 3, angle: -2.5, altitude: 35 },
+        { planetIndex: 3, angle: 0.7, altitude: 35 }
+      ],
+      bossConfig: {
+        planetIndex: 3,
+        angle: -1.57,
+        hp: 3
+      }
+    },
+
+    // ------------------------------------------------------------------------
+    // GALAXY 3: MELTY MOLTEN & COMET OBSERVATORY
+    // ------------------------------------------------------------------------
+    {
+      name: 'Melty Molten & Observatory',
+      objective: 'Survive the Black Hole & claim the Grand Star!',
+      bgColors: ['#140510', '#2b091c', '#090617'],
+      spawn: { x: 0, y: -225 },
+      planetoids: [
+        // Volcanic Magma Planetoid
+        {
+          id: 'melty', x: 0, y: 0, radius: 185, gravityRadius: 500, gravityStrength: 0.00116,
+          theme: 'lava', trees: [],
+          lavaArcs: [{ start: 0.35, end: 0.85 }, { start: 2.3, end: 2.8 }]
+        },
+        // Freezeflame Ice Planetoid
+        {
+          id: 'ice', x: 760, y: -260, radius: 165, gravityRadius: 480, gravityStrength: 0.00112,
+          theme: 'ice', friction: 0.005, trees: [], lavaArcs: []
+        },
+        // Central Black Hole Singularity Hazard!
+        {
+          id: 'blackhole', x: 1320, y: 40, radius: 58, gravityRadius: 340, gravityStrength: 0.00145,
+          theme: 'blackhole', isBlackHole: true, lavaArcs: []
+        },
+        // Comet Observatory Dome Planetoid (Grand Star Finale)
+        {
+          id: 'observatory', x: 1920, y: -280, radius: 215, gravityRadius: 580, gravityStrength: 0.0012,
+          theme: 'observatory', trees: [], lavaArcs: []
+        }
+      ],
+      launchStars: [
+        { x: 235, y: -135, targetX: 690, targetY: -440, color: '#fbbf24' },
+        // High-arc Launch Star soaring cleanly above the Black Hole!
+        { x: 965, y: -330, targetX: 1820, targetY: -520, color: '#a855f7' }
+      ],
+      enemies: [
+        { type: 'goomba', planetIndex: 0, angle: -1.57, speed: 0.015 },
+        { type: 'goomba', planetIndex: 1, angle: -0.9, speed: 0.018 },
+        { type: 'goomba', planetIndex: 1, angle: 1.9, speed: -0.018 },
+        { type: 'goomba', planetIndex: 3, angle: -0.5, speed: 0.016 },
+        { type: 'goomba', planetIndex: 3, angle: -2.6, speed: -0.016 }
+      ],
+      collectibles: [
+        ...Array.from({ length: 8 }, (_, i) => ({
+          type: 'starbit', planetIndex: 0, angle: -2.1 + i * 0.28, altitude: 34, colorIdx: i
+        })),
+        { type: 'lifeshroom', planetIndex: 1, angle: 1.57, altitude: 28 },
+        ...Array.from({ length: 8 }, (_, i) => ({
+          type: 'starbit', planetIndex: 1, angle: (i / 8) * Math.PI * 2, altitude: 34, colorIdx: i + 2
+        })),
+        // Ring of Star Bits orbiting the Black Hole
+        ...Array.from({ length: 12 }, (_, i) => ({
+          type: 'starbit', planetIndex: 2, angle: (i / 12) * Math.PI * 2, altitude: 135, colorIdx: i
+        })),
+        // Grand Star atop Comet Observatory
+        { type: 'grandstar', planetIndex: 3, angle: -1.57, altitude: 58 }
+      ],
+      boulders: []
+    }
+  ];
+
+  // ==========================================================================
+  // 5. LEVEL BUILDER & ENTITY FACTORIES
+  // ==========================================================================
+  function createParticles(x, y, count, colors, speed = 5, life = 32, size = 4) {
+    for (let i = 0; i < count; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = (0.3 + Math.random() * 0.7) * speed;
+      gameState.particles.push({
+        x,
+        y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        color: colors[i % colors.length],
+        life,
+        maxLife: life,
+        size: size * (0.6 + Math.random() * 0.7)
+      });
+    }
+  }
+
+  function showToast(title, sub, duration = 2400) {
+    const banner = document.getElementById('toastBanner');
+    document.getElementById('toastTitle').textContent = title;
+    document.getElementById('toastSub').textContent = sub;
+    banner.classList.remove('hidden');
+    requestAnimationFrame(() => {
+      banner.classList.remove('scale-95', 'opacity-0');
+      banner.classList.add('scale-100', 'opacity-100');
     });
-    kaplay();
-  </script>
+    clearTimeout(banner._hideTimer);
+    banner._hideTimer = setTimeout(() => {
+      banner.classList.remove('scale-100', 'opacity-100');
+      banner.classList.add('scale-95', 'opacity-0');
+      setTimeout(() => banner.classList.add('hidden'), 300);
+    }, duration);
+  }
+
+  function updateHUD() {
+    const galaxy = GALAXIES[gameState.galaxyIndex];
+    document.getElementById('hudGalaxyTitle').textContent = galaxy.name;
+    document.getElementById('hudObjective').textContent = galaxy.objective;
+    document.getElementById('hudLives').textContent = gameState.lives;
+    document.getElementById('hudStarBits').textContent = gameState.starBits;
+    const totalStars = gameState.starsCollected.filter(Boolean).length;
+    document.getElementById('hudStars').textContent = `${totalStars}/3`;
+
+    // Update Galaxy Cards star icons
+    gameState.starsCollected.forEach((won, idx) => {
+      const el = document.getElementById(`cardStar${idx}`);
+      if (el) el.textContent = won ? '⭐' : '☆';
+    });
+
+    // Update SMG Health Wedge Pie SVG
+    const wedgesGroup = document.getElementById('healthWedgesGroup');
+    const hpText = document.getElementById('healthNumberText');
+    hpText.textContent = gameState.hp;
+    wedgesGroup.innerHTML = '';
+
+    const slices = gameState.maxHp; // 3 normal, 6 with Life Mushroom
+    const cx = 32, cy = 32, r = 25;
+    for (let i = 0; i < slices; i++) {
+      const a0 = -Math.PI / 2 + (i * 2 * Math.PI) / slices + 0.06;
+      const a1 = -Math.PI / 2 + ((i + 1) * 2 * Math.PI) / slices - 0.06;
+      const x1 = cx + r * Math.cos(a0);
+      const y1 = cy + r * Math.sin(a0);
+      const x2 = cx + r * Math.cos(a1);
+      const y2 = cy + r * Math.sin(a1);
+
+      const filled = i < gameState.hp;
+      let fillColor = '#1e293b';
+      if (filled) {
+        if (gameState.maxHp === 6) fillColor = '#f59e0b'; // Golden 6-wedge Life Mushroom
+        else if (gameState.hp === 3) fillColor = '#38bdf8'; // Healthy Blue
+        else if (gameState.hp === 2) fillColor = '#facc15'; // Caution Yellow
+        else fillColor = '#ef4444'; // Danger Red
+      }
+
+      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      path.setAttribute('d', `M ${cx} ${cy} L ${x1} ${y1} A ${r} ${r} 0 0 1 ${x2} ${y2} Z`);
+      path.setAttribute('fill', fillColor);
+      path.setAttribute('stroke', '#0f172a');
+      path.setAttribute('stroke-width', '1.5');
+      wedgesGroup.appendChild(path);
+    }
+  }
+
+  function loadGalaxy(index) {
+    gameState.galaxyIndex = index;
+    gameState.levelWon = false;
+    gameState.paused = false;
+    gameState.hp = 3;
+    gameState.maxHp = 3;
+    gameState.particles = [];
+    gameState.enemies = [];
+    gameState.collectibles = [];
+    gameState.launchStars = [];
+    gameState.boulders = [];
+    gameState.boss = null;
+
+    // Reset Matter.js world cleanly
+    World.clear(engine.world, false);
+    Engine.clear(engine);
+
+    const def = GALAXIES[index];
+
+    // 1. Build Planetoids
+    gameState.planetoids = def.planetoids.map((p) => {
+      const body = Bodies.circle(p.x, p.y, p.radius, {
+        isStatic: true,
+        friction: p.friction ?? 0.06,
+        restitution: 0.05,
+        label: 'planetoid'
+      });
+      World.add(engine.world, body);
+      return {
+        ...p,
+        body,
+        baseX: p.x,
+        baseY: p.y
+      };
+    });
+
+    // 2. Build Mario Player Body
+    const playerRadius = 18;
+    const playerBody = Bodies.circle(def.spawn.x, def.spawn.y, playerRadius, {
+      density: 0.0022,
+      friction: 0.04,
+      frictionAir: 0.018,
+      restitution: 0.05,
+      inertia: Infinity, // We control visual & feet orientation manually toward gravity core
+      label: 'mario'
+    });
+    World.add(engine.world, playerBody);
+
+    gameState.player = {
+      body: playerBody,
+      radius: playerRadius,
+      upAngle: -Math.PI / 2,
+      facing: 1,
+      grounded: false,
+      coyoteTimer: 0,
+      jumpCount: 0,
+      spinTimer: 0,
+      spinCooldown: 0,
+      invulnTimer: 0,
+      launchFlight: null, // { startX, startY, ctrlX, ctrlY, endX, endY, t, duration }
+      walkCycle: 0,
+      dominantPlanet: gameState.planetoids[0]
+    };
+
+    // 3. Build Launch Stars
+    gameState.launchStars = def.launchStars.map((ls) => ({
+      ...ls,
+      angle: 0,
+      cooldown: 0
+    }));
+
+    // 4. Build Enemies (Goombas)
+    def.enemies.forEach((e) => {
+      const planet = gameState.planetoids[e.planetIndex];
+      const dist = planet.radius + 16;
+      const ex = planet.x + Math.cos(e.angle) * dist;
+      const ey = planet.y + Math.sin(e.angle) * dist;
+      const body = Bodies.circle(ex, ey, 15, {
+        density: 0.002,
+        friction: 0.02,
+        frictionAir: 0.03,
+        inertia: Infinity,
+        label: 'enemy'
+      });
+      World.add(engine.world, body);
+      gameState.enemies.push({
+        type: e.type,
+        body,
+        planetIndex: e.planetIndex,
+        dir: e.speed >= 0 ? 1 : -1,
+        speed: Math.abs(e.speed),
+        radius: 15,
+        stunned: 0,
+        alive: true
+      });
+    });
+
+    // 5. Build Collectibles (Star Bits, 1-Ups, Life Mushrooms, Power/Grand Stars)
+    def.collectibles.forEach((c) => {
+      const planet = gameState.planetoids[c.planetIndex];
+      const dist = planet.radius + c.altitude;
+      gameState.collectibles.push({
+        ...c,
+        x: planet.x + Math.cos(c.angle) * dist,
+        y: planet.y + Math.sin(c.angle) * dist,
+        collected: false,
+        bobPhase: Math.random() * Math.PI * 2
+      });
+    });
+
+    // 6. Build Spin-able Meteor Boulders (for Galaxy 2 Boss)
+    def.boulders.forEach((b) => {
+      const planet = gameState.planetoids[b.planetIndex];
+      const dist = planet.radius + b.altitude;
+      const bx = planet.x + Math.cos(b.angle) * dist;
+      const by = planet.y + Math.sin(b.angle) * dist;
+      const body = Bodies.circle(bx, by, 19, {
+        density: 0.0025,
+        friction: 0.05,
+        frictionAir: 0.015,
+        restitution: 0.65,
+        label: 'boulder'
+      });
+      World.add(engine.world, body);
+      gameState.boulders.push({
+        body,
+        planetIndex: b.planetIndex,
+        spawnAngle: b.angle,
+        spawnAlt: b.altitude,
+        launched: false,
+        radius: 19
+      });
+    });
+
+    // 7. Build Boss if present (Galaxy 2: King Kaliente Jr.)
+    if (def.bossConfig) {
+      const planet = gameState.planetoids[def.bossConfig.planetIndex];
+      const dist = planet.radius + 36;
+      gameState.boss = {
+        planetIndex: def.bossConfig.planetIndex,
+        angle: def.bossConfig.angle,
+        x: planet.x + Math.cos(def.bossConfig.angle) * dist,
+        y: planet.y + Math.sin(def.bossConfig.angle) * dist,
+        hp: def.bossConfig.hp,
+        maxHp: def.bossConfig.hp,
+        radius: 38,
+        hurtTimer: 0,
+        moveDir: 1,
+        alive: true
+      };
+    }
+
+    gameState.camera.x = def.spawn.x;
+    gameState.camera.y = def.spawn.y;
+    gameState.camera.zoom = 1;
+    gameState.camera.targetZoom = 1;
+
+    updateHUD();
+    audio.startMusic(index);
+    showToast(`GALAXY ${index + 1}`, def.name, 2000);
+  }
+
+  // ==========================================================================
+  // 6. RADIAL GRAVITY & PLAYER PHYSICS STEP
+  // ==========================================================================
+  function getDominantPlanetoid(x, y) {
+    let bestPlanet = gameState.planetoids[0];
+    let strongestPull = -1;
+
+    for (const p of gameState.planetoids) {
+      const dx = p.x - x;
+      const dy = p.y - y;
+      const dist = Math.hypot(dx, dy);
+      if (dist < p.gravityRadius) {
+        // Stronger pull closer to core
+        const factor = (1 - dist / p.gravityRadius) * p.gravityStrength * 1000;
+        if (factor > strongestPull) {
+          strongestPull = factor;
+          bestPlanet = p;
+        }
+      }
+    }
+
+    // Fallback to nearest planetoid if drifting in deep space
+    if (strongestPull < 0) {
+      let minDist = Infinity;
+      for (const p of gameState.planetoids) {
+        const d = Math.hypot(p.x - x, p.y - y);
+        if (d < minDist) {
+          minDist = d;
+          bestPlanet = p;
+        }
+      }
+    }
+    return bestPlanet;
+  }
+
+  function applyRadialGravityToBody(body, customMultiplier = 1) {
+    let totalFx = 0;
+    let totalFy = 0;
+    let inAnyField = false;
+
+    for (const p of gameState.planetoids) {
+      const dx = p.x - body.position.x;
+      const dy = p.y - body.position.y;
+      const dist = Math.max(1, Math.hypot(dx, dy));
+      if (dist <= p.gravityRadius) {
+        inAnyField = true;
+        const nx = dx / dist;
+        const ny = dy / dist;
+        // Smooth radial pull toward planet center
+        const pull = body.mass * p.gravityStrength * customMultiplier;
+        totalFx += nx * pull;
+        totalFy += ny * pull;
+      }
+    }
+
+    // Gentle deep-space tether toward nearest planetoid so player never floats infinitely away
+    if (!inAnyField) {
+      const nearest = getDominantPlanetoid(body.position.x, body.position.y);
+      const dx = nearest.x - body.position.x;
+      const dy = nearest.y - body.position.y;
+      const dist = Math.max(1, Math.hypot(dx, dy));
+      totalFx += (dx / dist) * body.mass * 0.00075 * customMultiplier;
+      totalFy += (dy / dist) * body.mass * 0.00075 * customMultiplier;
+    }
+
+    Body.applyForce(body, body.position, { x: totalFx, y: totalFy });
+  }
+
+  function damageMario(knockVx = 0, knockVy = 0) {
+    const p = gameState.player;
+    if (p.invulnTimer > 0 || gameState.levelWon || p.launchFlight) return;
+
+    gameState.hp = Math.max(0, gameState.hp - 1);
+    p.invulnTimer = 85;
+    gameState.camera.shake = 12;
+    audio.playDamage();
+    createParticles(p.body.position.x, p.body.position.y, 16, ['#ef4444', '#fca5a5', '#ffffff'], 6);
+
+    if (knockVx !== 0 || knockVy !== 0) {
+      Body.setVelocity(p.body, { x: knockVx, y: knockVy });
+    }
+
+    updateHUD();
+
+    if (gameState.hp <= 0) {
+      handleMarioDeath();
+    }
+  }
+
+  function handleMarioDeath() {
+    gameState.lives--;
+    if (gameState.lives <= 0) {
+      gameState.lives = 4;
+      showToast('TOO BAD!', 'Out of lives — restarting cosmos!', 2400);
+    } else {
+      showToast('TOO BAD!', `Lives remaining: ${gameState.lives}`, 2000);
+    }
+    setTimeout(() => {
+      loadGalaxy(gameState.galaxyIndex);
+    }, 650);
+  }
+
+  function angleInArc(angle, start, end) {
+    const norm = (a) => ((a % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+    const a = norm(angle);
+    const s = norm(start);
+    const e = norm(end);
+    if (s <= e) return a >= s && a <= e;
+    return a >= s || a <= e;
+  }
+
+  function shortestAngleDiff(current, target) {
+    let diff = (target - current + Math.PI) % (Math.PI * 2) - Math.PI;
+    if (diff < -Math.PI) diff += Math.PI * 2;
+    return diff;
+  }
+
+  function updateSimulation() {
+    if (!gameState.started || gameState.paused) return;
+    gameState.time += 1;
+
+    // 1. Update Orbiting Planetoids
+    for (const planet of gameState.planetoids) {
+      if (planet.orbitCenter) {
+        planet.orbitAngle += planet.orbitSpeed;
+        planet.x = planet.orbitCenter.x + Math.cos(planet.orbitAngle) * planet.orbitRadius;
+        planet.y = planet.orbitCenter.y + Math.sin(planet.orbitAngle) * planet.orbitRadius;
+        Body.setPosition(planet.body, { x: planet.x, y: planet.y });
+      }
+    }
+
+    const player = gameState.player;
+    const pBody = player.body;
+
+    if (player.invulnTimer > 0) player.invulnTimer--;
+    if (player.spinTimer > 0) player.spinTimer--;
+    if (player.spinCooldown > 0) player.spinCooldown--;
+
+    // 2. Handle Launch Star High-Speed Slingshot Trajectory
+    if (player.launchFlight) {
+      const lf = player.launchFlight;
+      lf.t += 1 / lf.duration;
+      const t = Math.min(1, lf.t);
+      // Quadratic Bezier curve through space
+      const invT = 1 - t;
+      const nx = invT * invT * lf.startX + 2 * invT * t * lf.ctrlX + t * t * lf.endX;
+      const ny = invT * invT * lf.startY + 2 * invT * t * lf.ctrlY + t * t * lf.endY;
+
+      const prevX = pBody.position.x;
+      const prevY = pBody.position.y;
+      Body.setPosition(pBody, { x: nx, y: ny });
+      Body.setVelocity(pBody, { x: (nx - prevX) * 0.65, y: (ny - prevY) * 0.65 });
+
+      player.upAngle = Math.atan2(ny - prevY, nx - prevX);
+      gameState.camera.targetZoom = 0.66;
+
+      // Golden star trail particles
+      if (gameState.time % 2 === 0) {
+        createParticles(nx, ny, 3, ['#fde047', '#38bdf8', '#ffffff'], 2.5, 24, 5);
+      }
+
+      if (t >= 1) {
+        player.launchFlight = null;
+        player.jumpCount = 0;
+        gameState.camera.targetZoom = 1;
+        createParticles(nx, ny, 18, ['#fde047', '#38bdf8', '#ffffff'], 5.5, 28, 5);
+      }
+    } else {
+      // 3. Standard Radial Gravity & Tangential Planetary Running
+      const dom = getDominantPlanetoid(pBody.position.x, pBody.position.y);
+      player.dominantPlanet = dom;
+
+      // Vector pointing radially UP (away from planet center)
+      const rx = pBody.position.x - dom.x;
+      const ry = pBody.position.y - dom.y;
+      const dist = Math.max(1, Math.hypot(rx, ry));
+      const upX = rx / dist;
+      const upY = ry / dist;
+
+      // Tangent vector pointing clockwise around planet surface ("Right")
+      const rightX = -upY;
+      const rightY = upX;
+
+      // Smoothly orient Mario so his feet point toward the planet core
+      const targetUpAngle = Math.atan2(upY, upX);
+      player.upAngle += shortestAngleDiff(player.upAngle, targetUpAngle) * 0.22;
+
+      // Check grounded status relative to dominant planetoid surface
+      const surfaceGap = dist - (dom.radius + player.radius);
+      const radialVel = pBody.velocity.x * upX + pBody.velocity.y * upY;
+      const wasGrounded = player.grounded;
+      player.grounded = surfaceGap <= 5.5 && radialVel <= 2.2;
+
+      if (player.grounded) {
+        player.coyoteTimer = 8;
+        player.jumpCount = 0;
+      } else if (player.coyoteTimer > 0) {
+        player.coyoteTimer--;
+      }
+
+      // Check Black Hole Hazard
+      if (dom.isBlackHole && dist < dom.radius + player.radius + 6) {
+        createParticles(pBody.position.x, pBody.position.y, 28, ['#a855f7', '#38bdf8', '#000000'], 7);
+        audio.playDamage();
+        handleMarioDeath();
+        return;
+      }
+
+      // Check Lava Arc Hazards on current planetoid
+      if (player.grounded && dom.lavaArcs && dom.lavaArcs.length > 0) {
+        const surfAngle = Math.atan2(upY, upX);
+        for (const arc of dom.lavaArcs) {
+          if (angleInArc(surfAngle, arc.start, arc.end)) {
+            damageMario(upX * 9, upY * 9);
+            break;
+          }
+        }
+      }
+
+      // Apply Radial Gravity
+      applyRadialGravityToBody(pBody, 1);
+
+      // Tangential Left/Right Movement around planetoid
+      const moveDir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+      const currentTanVel = pBody.velocity.x * rightX + pBody.velocity.y * rightY;
+      const maxTanSpeed = dom.theme === 'ice' ? 7.8 : 6.4;
+      const accel = player.grounded ? (dom.theme === 'ice' ? 0.35 : 0.85) : 0.48;
+
+      if (moveDir !== 0) {
+        player.facing = moveDir;
+        if (player.grounded) player.walkCycle += 0.26;
+        const desiredTan = moveDir * maxTanSpeed;
+        const diffTan = desiredTan - currentTanVel;
+        const impulse = Math.max(-accel, Math.min(accel, diffTan)) * pBody.mass * 0.14;
+        Body.applyForce(pBody, pBody.position, {
+          x: rightX * impulse,
+          y: rightY * impulse
+        });
+      } else if (player.grounded && dom.theme !== 'ice') {
+        // Snappy surface damping when stopping on non-ice planets
+        const damp = -currentTanVel * pBody.mass * 0.024;
+        Body.applyForce(pBody, pBody.position, {
+          x: rightX * damp,
+          y: rightY * damp
+        });
+      }
+
+      // Radial Jump (Single, Double, Triple Jump!)
+      if (keys.jumpJustPressed) {
+        if (player.grounded || player.coyoteTimer > 0) {
+          player.jumpCount = (player.jumpCount % 3) + 1;
+          const jumpPower = player.jumpCount === 3 ? 11.4 : player.jumpCount === 2 ? 10.2 : 9.4;
+          const tanBoost = player.jumpCount === 3 ? player.facing * 2.2 : 0;
+          Body.setVelocity(pBody, {
+            x: rightX * (currentTanVel + tanBoost) + upX * jumpPower,
+            y: rightY * (currentTanVel + tanBoost) + upY * jumpPower
+          });
+          player.grounded = false;
+          player.coyoteTimer = 0;
+          audio.playJump(player.jumpCount);
+          createParticles(
+            pBody.position.x - upX * 14,
+            pBody.position.y - upY * 14,
+            8,
+            ['#ffffff', '#fde047'],
+            3.5,
+            20,
+            3.5
+          );
+        }
+      }
+
+      // Luma Star Spin (Mid-air boost + Enemy & Boulder knockback!)
+      if (keys.spinJustPressed && player.spinCooldown <= 0) {
+        player.spinTimer = 18;
+        player.spinCooldown = 28;
+        audio.playSpin();
+        createParticles(pBody.position.x, pBody.position.y, 22, ['#fde047', '#38bdf8', '#ffffff'], 6.5, 24, 4.5);
+
+        // Give mid-air radial lift boost (classic SMG Star Spin!)
+        if (!player.grounded && radialVel < 5.5) {
+          Body.setVelocity(pBody, {
+            x: rightX * currentTanVel + upX * Math.max(radialVel + 4.4, 5.2),
+            y: rightY * currentTanVel + upY * Math.max(radialVel + 4.4, 5.2)
+          });
+        }
+
+        // Knock out nearby enemies within Star Spin radius
+        for (const enemy of gameState.enemies) {
+          if (!enemy.alive) continue;
+          const d = Math.hypot(enemy.body.position.x - pBody.position.x, enemy.body.position.y - pBody.position.y);
+          if (d < 68) {
+            enemy.alive = false;
+            World.remove(engine.world, enemy.body);
+            audio.playStomp();
+            createParticles(enemy.body.position.x, enemy.body.position.y, 16, ['#fbbf24', '#f97316', '#ffffff'], 5);
+          }
+        }
+
+        // Launch nearby meteor boulders toward the Boss!
+        for (const b of gameState.boulders) {
+          const d = Math.hypot(b.body.position.x - pBody.position.x, b.body.position.y - pBody.position.y);
+          if (d < 78) {
+            b.launched = true;
+            if (gameState.boss && gameState.boss.alive) {
+              const bx = gameState.boss.x - b.body.position.x;
+              const by = gameState.boss.y - b.body.position.y;
+              const bd = Math.max(1, Math.hypot(bx, by));
+              Body.setVelocity(b.body, { x: (bx / bd) * 14, y: (by / bd) * 14 });
+            } else {
+              Body.setVelocity(b.body, {
+                x: rightX * player.facing * 12 + upX * 5,
+                y: rightY * player.facing * 12 + upY * 5
+              });
+            }
+            createParticles(b.body.position.x, b.body.position.y, 14, ['#fb923c', '#fde047'], 5.5);
+          }
+        }
+      }
+
+      // Dynamic camera zoom based on altitude above dominant planet
+      const altitudeZoom = Math.max(0.76, Math.min(1.04, 1.04 - (surfaceGap / 650)));
+      gameState.camera.targetZoom = altitudeZoom;
+    }
+
+    // 4. Launch Star Trigger Detection
+    for (const ls of gameState.launchStars) {
+      ls.angle += 0.04;
+      if (ls.cooldown > 0) ls.cooldown--;
+      if (!player.launchFlight && ls.cooldown <= 0) {
+        const d = Math.hypot(pBody.position.x - ls.x, pBody.position.y - ls.y);
+        const triggerRadius = player.spinTimer > 0 ? 58 : 40;
+        if (d < triggerRadius) {
+          ls.cooldown = 45;
+          const midX = (ls.x + ls.targetX) * 0.5;
+          const midY = Math.min(ls.y, ls.targetY) - 210;
+          player.launchFlight = {
+            startX: pBody.position.x,
+            startY: pBody.position.y,
+            ctrlX: midX,
+            ctrlY: midY,
+            endX: ls.targetX,
+            endY: ls.targetY,
+            t: 0,
+            duration: 54
+          };
+          audio.playLaunchStar();
+          createParticles(ls.x, ls.y, 26, ['#fde047', '#38bdf8', '#ffffff'], 7, 30, 5);
+        }
+      }
+    }
+
+    // 5. Update Enemies (Goombas orbiting their assigned planetoid)
+    for (const enemy of gameState.enemies) {
+      if (!enemy.alive) continue;
+      const planet = gameState.planetoids[enemy.planetIndex];
+      applyRadialGravityToBody(enemy.body, 1);
+
+      const rx = enemy.body.position.x - planet.x;
+      const ry = enemy.body.position.y - planet.y;
+      const dist = Math.max(1, Math.hypot(rx, ry));
+      const upX = rx / dist;
+      const upY = ry / dist;
+      const rightX = -upY;
+      const rightY = upX;
+
+      // Turn around before walking into lava arcs
+      if (planet.lavaArcs && planet.lavaArcs.length > 0) {
+        const aheadAngle = Math.atan2(upY, upX) + enemy.dir * 0.16;
+        for (const arc of planet.lavaArcs) {
+          if (angleInArc(aheadAngle, arc.start, arc.end)) {
+            enemy.dir *= -1;
+            break;
+          }
+        }
+      }
+
+      const desiredSpeed = enemy.dir * 2.1;
+      const curTan = enemy.body.velocity.x * rightX + enemy.body.velocity.y * rightY;
+      const f = (desiredSpeed - curTan) * enemy.body.mass * 0.12;
+      Body.applyForce(enemy.body, enemy.body.position, { x: rightX * f, y: rightY * f });
+
+      // Player vs Enemy interaction
+      if (!player.launchFlight) {
+        const dx = pBody.position.x - enemy.body.position.x;
+        const dy = pBody.position.y - enemy.body.position.y;
+        const d = Math.hypot(dx, dy);
+        if (d < player.radius + enemy.radius + 2) {
+          // Check if Mario is stomping from radially above or Star Spinning
+          const radialRel = dx * upX + dy * upY;
+          if (player.spinTimer > 0 || radialRel > enemy.radius * 0.45) {
+            enemy.alive = false;
+            World.remove(engine.world, enemy.body);
+            audio.playStomp();
+            createParticles(enemy.body.position.x, enemy.body.position.y, 16, ['#fbbf24', '#ffffff'], 5);
+            // Bounce Mario radially upward
+            Body.setVelocity(pBody, {
+              x: pBody.velocity.x + upX * 8.5,
+              y: pBody.velocity.y + upY * 8.5
+            });
+          } else {
+            damageMario(upX * 6 + (dx > 0 ? 4 : -4), upY * 6);
+          }
+        }
+      }
+    }
+
+    // 6. Update Meteor Boulders & Boss Fight (Galaxy 2)
+    for (const b of gameState.boulders) {
+      if (!b.launched) {
+        applyRadialGravityToBody(b.body, 1);
+      }
+      if (gameState.boss && gameState.boss.alive) {
+        const db = Math.hypot(b.body.position.x - gameState.boss.x, b.body.position.y - gameState.boss.y);
+        if (b.launched && db < b.radius + gameState.boss.radius) {
+          b.launched = false;
+          gameState.boss.hp--;
+          gameState.boss.hurtTimer = 45;
+          gameState.camera.shake = 16;
+          audio.playBossHit();
+          createParticles(gameState.boss.x, gameState.boss.y, 30, ['#fbbf24', '#ef4444', '#ffffff'], 8, 36, 6);
+
+          // Respawn boulder on opposite side of arena
+          const arena = gameState.planetoids[b.planetIndex];
+          b.spawnAngle += 1.4;
+          const dist = arena.radius + b.spawnAlt;
+          Body.setPosition(b.body, {
+            x: arena.x + Math.cos(b.spawnAngle) * dist,
+            y: arena.y + Math.sin(b.spawnAngle) * dist
+          });
+          Body.setVelocity(b.body, { x: 0, y: 0 });
+
+          if (gameState.boss.hp <= 0) {
+            gameState.boss.alive = false;
+            showToast('BOSS DEFEATED!', 'A Power Star appeared!', 2200);
+            gameState.collectibles.push({
+              type: 'powerstar',
+              planetIndex: gameState.boss.planetIndex,
+              angle: gameState.boss.angle,
+              altitude: 55,
+              x: gameState.boss.x,
+              y: gameState.boss.y,
+              collected: false,
+              bobPhase: 0
+            });
+          } else {
+            showToast('DIRECT HIT!', `King Kaliente Jr. HP: ${gameState.boss.hp}/${gameState.boss.maxHp}`, 1500);
+          }
+        }
+      }
+    }
+
+    if (gameState.boss && gameState.boss.alive) {
+      const boss = gameState.boss;
+      if (boss.hurtTimer > 0) boss.hurtTimer--;
+      const arena = gameState.planetoids[boss.planetIndex];
+      boss.angle += boss.moveDir * 0.008;
+      // Keep boss out of bottom lava arc
+      if (boss.angle > 0.85) boss.moveDir = -1;
+      if (boss.angle < -2.65) boss.moveDir = 1;
+
+      const dist = arena.radius + 36;
+      boss.x = arena.x + Math.cos(boss.angle) * dist;
+      boss.y = arena.y + Math.sin(boss.angle) * dist;
+
+      const dPlayer = Math.hypot(pBody.position.x - boss.x, pBody.position.y - boss.y);
+      if (dPlayer < player.radius + boss.radius - 4) {
+        const upX = Math.cos(boss.angle);
+        const upY = Math.sin(boss.angle);
+        damageMario(upX * 9, upY * 9);
+      }
+    }
+
+    // 7. Update Collectibles (Star Bits, 1-Up, Life Mushroom, Power Star, Grand Star)
+    for (const c of gameState.collectibles) {
+      if (c.collected) continue;
+      c.bobPhase += 0.07;
+      const planet = gameState.planetoids[c.planetIndex];
+      const bobOffset = Math.sin(c.bobPhase) * 4;
+      const dist = planet.radius + c.altitude + bobOffset;
+      c.x = planet.x + Math.cos(c.angle) * dist;
+      c.y = planet.y + Math.sin(c.angle) * dist;
+
+      const collectRadius = (c.type === 'powerstar' || c.type === 'grandstar') ? 34 : 26;
+      const d = Math.hypot(pBody.position.x - c.x, pBody.position.y - c.y);
+      if (d < player.radius + collectRadius) {
+        c.collected = true;
+        if (c.type === 'starbit') {
+          gameState.starBits++;
+          audio.playStarBit();
+          createParticles(c.x, c.y, 8, ['#fde047', '#38bdf8', '#f472b6'], 3.5, 18, 3.5);
+          if (gameState.starBits % 50 === 0) {
+            gameState.lives++;
+            audio.playHeal();
+            showToast('1-UP!', '50 Star Bits collected!', 1800);
+          }
+          updateHUD();
+        } else if (c.type === 'lifeshroom') {
+          gameState.maxHp = 6;
+          gameState.hp = 6;
+          audio.playHeal();
+          createParticles(c.x, c.y, 18, ['#f59e0b', '#fde047', '#ffffff'], 5);
+          showToast('LIFE MUSHROOM!', 'Max Health expanded to 6!', 2000);
+          updateHUD();
+        } else if (c.type === '1up') {
+          gameState.lives++;
+          audio.playHeal();
+          createParticles(c.x, c.y, 18, ['#22c55e', '#86efac', '#ffffff'], 5);
+          showToast('1-UP MUSHROOM!', 'Extra life gained!', 2000);
+          updateHUD();
+        } else if (c.type === 'powerstar' || c.type === 'grandstar') {
+          gameState.levelWon = true;
+          gameState.starsCollected[gameState.galaxyIndex] = true;
+          audio.stopMusic();
+          audio.playStarFanfare();
+          createParticles(c.x, c.y, 45, ['#fde047', '#f59e0b', '#38bdf8', '#ffffff'], 8, 45, 6);
+          updateHUD();
+          setTimeout(() => openResultModal(c.type === 'grandstar'), 950);
+        }
+      }
+    }
+
+    // 8. Step Matter.js Physics Engine
+    Engine.update(engine, 1000 / 60);
+
+    // 9. Update Camera Smooth Follow & Shake
+    gameState.camera.x += (pBody.position.x - gameState.camera.x) * 0.11;
+    gameState.camera.y += (pBody.position.y - gameState.camera.y) * 0.11;
+    gameState.camera.zoom += (gameState.camera.targetZoom - gameState.camera.zoom) * 0.06;
+    if (gameState.camera.shake > 0) gameState.camera.shake *= 0.85;
+
+    // 10. Update Particles & Shooting Stars
+    for (let i = gameState.particles.length - 1; i >= 0; i--) {
+      const pt = gameState.particles[i];
+      pt.x += pt.vx;
+      pt.y += pt.vy;
+      pt.life--;
+      if (pt.life <= 0) gameState.particles.splice(i, 1);
+    }
+
+    if (Math.random() < 0.015) {
+      shootingStars.push({
+        x: Math.random() * viewWidth,
+        y: Math.random() * viewHeight * 0.45,
+        vx: -8 - Math.random() * 6,
+        vy: 3 + Math.random() * 3,
+        life: 36
+      });
+    }
+    for (let i = shootingStars.length - 1; i >= 0; i--) {
+      const s = shootingStars[i];
+      s.x += s.vx;
+      s.y += s.vy;
+      s.life--;
+      if (s.life <= 0) shootingStars.splice(i, 1);
+    }
+
+    // Clear one-frame button triggers
+    keys.jumpJustPressed = false;
+    keys.spinJustPressed = false;
+  }
+
+  // ==========================================================================
+  // 7. CUSTOM COSMIC HTML5 CANVAS RENDERER
+  // ==========================================================================
+  const STARBIT_COLORS = ['#fde047', '#38bdf8', '#f472b6', '#4ade80', '#fb923c', '#c084fc'];
+
+  function renderBackground() {
+    const galaxy = GALAXIES[gameState.galaxyIndex];
+    const grad = ctx.createRadialGradient(
+      viewWidth * 0.5, viewHeight * 0.4, 50,
+      viewWidth * 0.5, viewHeight * 0.5, Math.max(viewWidth, viewHeight) * 0.85
+    );
+    grad.addColorStop(0, galaxy.bgColors[1]);
+    grad.addColorStop(0.55, galaxy.bgColors[0]);
+    grad.addColorStop(1, galaxy.bgColors[2]);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, viewWidth, viewHeight);
+
+    // Subtle Nebula Glow Clouds
+    ctx.save();
+    ctx.globalAlpha = 0.16;
+    const nebGrad = ctx.createRadialGradient(viewWidth * 0.28, viewHeight * 0.32, 10, viewWidth * 0.28, viewHeight * 0.32, 340);
+    nebGrad.addColorStop(0, '#38bdf8');
+    nebGrad.addColorStop(1, 'transparent');
+    ctx.fillStyle = nebGrad;
+    ctx.fillRect(0, 0, viewWidth, viewHeight);
+
+    const nebGrad2 = ctx.createRadialGradient(viewWidth * 0.75, viewHeight * 0.68, 10, viewWidth * 0.75, viewHeight * 0.68, 380);
+    nebGrad2.addColorStop(0, '#c084fc');
+    nebGrad2.addColorStop(1, 'transparent');
+    ctx.fillStyle = nebGrad2;
+    ctx.fillRect(0, 0, viewWidth, viewHeight);
+    ctx.restore();
+
+    // Parallax Twinkling Stars
+    for (const st of bgStars) {
+      const px = ((st.x * viewWidth - gameState.camera.x * st.depth) % viewWidth + viewWidth) % viewWidth;
+      const py = ((st.y * viewHeight - gameState.camera.y * st.depth) % viewHeight + viewHeight) % viewHeight;
+      const alpha = 0.45 + 0.55 * Math.sin(gameState.time * 0.05 + st.twinkleOffset);
+      ctx.fillStyle = st.hue;
+      ctx.globalAlpha = alpha;
+      ctx.beginPath();
+      ctx.arc(px, py, st.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // Shooting Comets
+    for (const s of shootingStars) {
+      ctx.strokeStyle = `rgba(186, 230, 253, ${s.life / 36})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(s.x, s.y);
+      ctx.lineTo(s.x - s.vx * 3.5, s.y - s.vy * 3.5);
+      ctx.stroke();
+    }
+  }
+
+  function renderPlanetoid(p) {
+    ctx.save();
+    ctx.translate(p.x, p.y);
+
+    // 1. Atmospheric Gravity Field Halo
+    const haloGrad = ctx.createRadialGradient(0, 0, p.radius, 0, 0, p.gravityRadius);
+    if (p.isBlackHole) {
+      haloGrad.addColorStop(0, 'rgba(168, 85, 247, 0.38)');
+      haloGrad.addColorStop(0.5, 'rgba(59, 130, 246, 0.12)');
+      haloGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    } else {
+      haloGrad.addColorStop(0, 'rgba(96, 165, 250, 0.24)');
+      haloGrad.addColorStop(0.65, 'rgba(56, 189, 248, 0.06)');
+      haloGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+    }
+    ctx.fillStyle = haloGrad;
+    ctx.beginPath();
+    ctx.arc(0, 0, p.gravityRadius, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Dashed Gravity Boundary Ring
+    ctx.strokeStyle = p.isBlackHole ? 'rgba(192, 132, 252, 0.35)' : 'rgba(147, 197, 253, 0.18)';
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([8, 10]);
+    ctx.beginPath();
+    ctx.arc(0, 0, p.gravityRadius, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // 2. Decorative Background Trees / Spires around planet perimeter
+    if (p.trees && p.trees.length > 0) {
+      for (const ang of p.trees) {
+        ctx.save();
+        ctx.rotate(ang + Math.PI / 2);
+        ctx.translate(0, -p.radius);
+        // Trunk
+        ctx.fillStyle = '#78350f';
+        ctx.fillRect(-5, -28, 10, 28);
+        // Foliage crown
+        ctx.fillStyle = '#16a34a';
+        ctx.beginPath();
+        ctx.arc(0, -34, 18, 0, Math.PI * 2);
+        ctx.arc(-11, -26, 12, 0, Math.PI * 2);
+        ctx.arc(11, -26, 12, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    // 3. Planetoid Core & Surface Theme
+    if (p.isBlackHole) {
+      // Swirl accretion disk
+      ctx.save();
+      ctx.rotate(gameState.time * 0.04);
+      const diskGrad = ctx.createRadialGradient(0, 0, p.radius * 0.6, 0, 0, p.radius * 1.65);
+      diskGrad.addColorStop(0, '#000000');
+      diskGrad.addColorStop(0.55, '#9333ea');
+      diskGrad.addColorStop(0.8, '#38bdf8');
+      diskGrad.addColorStop(1, 'transparent');
+      ctx.fillStyle = diskGrad;
+      ctx.beginPath();
+      ctx.arc(0, 0, p.radius * 1.65, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // Event Horizon Singularity
+      ctx.fillStyle = '#020205';
+      ctx.beginPath();
+      ctx.arc(0, 0, p.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#e879f9';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+    } else {
+      const palettes = {
+        grass: { core: '#7c2d12', mid: '#9a3412', crust: '#22c55e', rim: '#86efac' },
+        stone: { core: '#334155', mid: '#475569', crust: '#94a3b8', rim: '#cbd5e1' },
+        wood: { core: '#451a03', mid: '#78350f', crust: '#b45309', rim: '#fcd34d' },
+        crystal: { core: '#1e1b4b', mid: '#312e81', crust: '#38bdf8', rim: '#bae6fd' },
+        starship: { core: '#7f1d1d', mid: '#b91c1c', crust: '#22c55e', rim: '#fde047' },
+        boss: { core: '#1f2937', mid: '#374151', crust: '#f97316', rim: '#fde047' },
+        lava: { core: '#450a0a', mid: '#7f1d1d', crust: '#dc2626', rim: '#fb923c' },
+        ice: { core: '#0c4a6e', mid: '#0284c7', crust: '#7dd3fc', rim: '#f0f9ff' },
+        observatory: { core: '#172554', mid: '#1d4ed8', crust: '#38bdf8', rim: '#fef08a' }
+      };
+      const pal = palettes[p.theme] || palettes.grass;
+
+      // Inner Planet Core
+      const coreGrad = ctx.createRadialGradient(-p.radius * 0.25, -p.radius * 0.25, 10, 0, 0, p.radius);
+      coreGrad.addColorStop(0, pal.mid);
+      coreGrad.addColorStop(1, pal.core);
+      ctx.fillStyle = coreGrad;
+      ctx.beginPath();
+      ctx.arc(0, 0, p.radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Surface Crust Ring
+      ctx.strokeStyle = pal.crust;
+      ctx.lineWidth = 14;
+      ctx.beginPath();
+      ctx.arc(0, 0, p.radius - 7, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Outer Rim Highlight
+      ctx.strokeStyle = pal.rim;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, 0, p.radius - 1, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Starship Mario Special Visuals (Cap emblem & wooden helm)
+      if (p.theme === 'starship') {
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(0, 0, 38, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#dc2626';
+        ctx.font = '900 36px Fredoka, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('M', 0, 2);
+      }
+
+      // Comet Observatory Golden Dome Emblem
+      if (p.theme === 'observatory') {
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(0, 0, p.radius * 0.52, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // 4. Glowing Magma Lava Arcs
+      if (p.lavaArcs) {
+        for (const arc of p.lavaArcs) {
+          ctx.strokeStyle = '#ef4444';
+          ctx.lineWidth = 16;
+          ctx.beginPath();
+          ctx.arc(0, 0, p.radius - 5, arc.start, arc.end);
+          ctx.stroke();
+
+          ctx.strokeStyle = '#fde047';
+          ctx.lineWidth = 5;
+          ctx.beginPath();
+          ctx.arc(0, 0, p.radius - 1, arc.start + 0.03, arc.end - 0.03);
+          ctx.stroke();
+        }
+      }
+    }
+
+    ctx.restore();
+  }
+
+  function drawStarShape(cx, cy, spikes, outerR, innerR, fill, stroke = '#ffffff') {
+    let rot = (Math.PI / 2) * 3;
+    const step = Math.PI / spikes;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - outerR);
+    for (let i = 0; i < spikes; i++) {
+      ctx.lineTo(cx + Math.cos(rot) * outerR, cy + Math.sin(rot) * outerR);
+      rot += step;
+      ctx.lineTo(cx + Math.cos(rot) * innerR, cy + Math.sin(rot) * innerR);
+      rot += step;
+    }
+    ctx.closePath();
+    ctx.fillStyle = fill;
+    ctx.fill();
+    if (stroke) {
+      ctx.strokeStyle = stroke;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+  }
+
+  function renderLaunchStar(ls) {
+    ctx.save();
+    ctx.translate(ls.x, ls.y);
+
+    // Outer pulsing ring
+    const pulse = 1 + 0.1 * Math.sin(gameState.time * 0.12);
+    ctx.strokeStyle = ls.color;
+    ctx.lineWidth = 3;
+    ctx.globalAlpha = 0.55;
+    ctx.beginPath();
+    ctx.arc(0, 0, 34 * pulse, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+
+    ctx.rotate(ls.angle);
+    drawStarShape(0, 0, 5, 25, 11, ls.color, '#ffffff');
+    ctx.restore();
+  }
+
+  function renderCollectible(c) {
+    if (c.collected) return;
+    ctx.save();
+    ctx.translate(c.x, c.y);
+
+    if (c.type === 'starbit') {
+      const col = STARBIT_COLORS[c.colorIdx % STARBIT_COLORS.length];
+      ctx.rotate(Math.sin(c.bobPhase) * 0.25);
+      drawStarShape(0, 0, 5, 11, 5.5, col, '#ffffff');
+    } else if (c.type === 'lifeshroom' || c.type === '1up') {
+      const capColor = c.type === 'lifeshroom' ? '#ef4444' : '#22c55e';
+      // Stem
+      ctx.fillStyle = '#fef3c7';
+      ctx.fillRect(-7, 0, 14, 11);
+      // Cap
+      ctx.fillStyle = capColor;
+      ctx.beginPath();
+      ctx.arc(0, 0, 14, Math.PI, 0);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(-6, -6, 3.5, 0, Math.PI * 2);
+      ctx.arc(6, -6, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (c.type === 'powerstar' || c.type === 'grandstar') {
+      const isGrand = c.type === 'grandstar';
+      const outer = isGrand ? 34 : 24;
+      const inner = isGrand ? 16 : 11;
+      // Radial aura glow
+      const glow = ctx.createRadialGradient(0, 0, 4, 0, 0, outer * 2);
+      glow.addColorStop(0, 'rgba(253, 224, 71, 0.85)');
+      glow.addColorStop(1, 'rgba(253, 224, 71, 0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(0, 0, outer * 2, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.rotate(Math.sin(gameState.time * 0.06) * 0.2);
+      drawStarShape(0, 0, 5, outer, inner, isGrand ? '#fbbf24' : '#fde047', '#ffffff');
+
+      // Cute Star Eyes
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(-4, -3, 2.5, 6);
+      ctx.fillRect(2, -3, 2.5, 6);
+    }
+
+    ctx.restore();
+  }
+
+  function renderEnemy(enemy) {
+    if (!enemy.alive) return;
+    const planet = gameState.planetoids[enemy.planetIndex];
+    const upAngle = Math.atan2(enemy.body.position.y - planet.y, enemy.body.position.x - planet.x);
+
+    ctx.save();
+    ctx.translate(enemy.body.position.x, enemy.body.position.y);
+    ctx.rotate(upAngle + Math.PI / 2);
+
+    // Goomba Feet
+    const step = Math.sin(gameState.time * 0.22) * 3;
+    ctx.fillStyle = '#1e1b18';
+    ctx.beginPath();
+    ctx.ellipse(-7, 11 + step, 6, 4, 0, 0, Math.PI * 2);
+    ctx.ellipse(7, 11 - step, 6, 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Mushroom Cap Body
+    ctx.fillStyle = '#9a3412';
+    ctx.beginPath();
+    ctx.arc(0, -1, 14, Math.PI, 0);
+    ctx.lineTo(15, 6);
+    ctx.lineTo(-15, 6);
+    ctx.closePath();
+    ctx.fill();
+
+    // Angry Eyes
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(-6, -4, 4, 6);
+    ctx.fillRect(2, -4, 4, 6);
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(-5, -3, 2, 4);
+    ctx.fillRect(3, -3, 2, 4);
+
+    ctx.restore();
+  }
+
+  function renderBoss() {
+    const boss = gameState.boss;
+    if (!boss || !boss.alive) return;
+
+    ctx.save();
+    ctx.translate(boss.x, boss.y);
+    ctx.rotate(boss.angle + Math.PI / 2);
+
+    if (boss.hurtTimer > 0 && boss.hurtTimer % 4 < 2) {
+      ctx.globalAlpha = 0.55;
+    }
+
+    // Spiked Magma Shell / Crown Body
+    ctx.fillStyle = '#dc2626';
+    ctx.beginPath();
+    ctx.arc(0, 0, boss.radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#fde047';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+
+    // Golden Crown
+    ctx.fillStyle = '#fbbf24';
+    ctx.beginPath();
+    ctx.moveTo(-18, -32);
+    ctx.lineTo(-10, -48);
+    ctx.lineTo(0, -36);
+    ctx.lineTo(10, -48);
+    ctx.lineTo(18, -32);
+    ctx.closePath();
+    ctx.fill();
+
+    // Boss Eyes
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(-12, -6, 8, 0, Math.PI * 2);
+    ctx.arc(12, -6, 8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#000000';
+    ctx.beginPath();
+    ctx.arc(-11, -6, 4, 0, Math.PI * 2);
+    ctx.arc(11, -6, 4, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  function renderBoulder(b) {
+    ctx.save();
+    ctx.translate(b.body.position.x, b.body.position.y);
+    ctx.rotate(b.body.angle);
+    ctx.fillStyle = b.launched ? '#f97316' : '#57534e';
+    ctx.beginPath();
+    ctx.arc(0, 0, b.radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = b.launched ? '#fde047' : '#a8a29e';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function renderMario() {
+    const p = gameState.player;
+    if (!p) return;
+
+    if (p.invulnTimer > 0 && p.invulnTimer % 6 < 3) return;
+
+    ctx.save();
+    ctx.translate(p.body.position.x, p.body.position.y);
+    // Align local +Y with gravity down and -Y with radial up
+    ctx.rotate(p.upAngle + Math.PI / 2);
+
+    // Luma Star Spin Ring Effect
+    if (p.spinTimer > 0) {
+      ctx.save();
+      ctx.rotate(gameState.time * 0.65);
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 34, 12, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = '#fde047';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 12, 34, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    ctx.scale(p.facing, 1);
+
+    // Boots
+    const stride = p.grounded ? Math.sin(p.walkCycle) * 5 : 4;
+    ctx.fillStyle = '#78350f';
+    ctx.beginPath();
+    ctx.ellipse(-5 + stride, 15, 6, 4, 0, 0, Math.PI * 2);
+    ctx.ellipse(6 - stride, 15, 6, 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Blue Overalls & Red Shirt
+    ctx.fillStyle = '#dc2626';
+    ctx.fillRect(-10, -2, 20, 12);
+    ctx.fillStyle = '#2563eb';
+    ctx.fillRect(-8, 3, 16, 10);
+    // Gold Overall Buttons
+    ctx.fillStyle = '#fde047';
+    ctx.beginPath();
+    ctx.arc(-4, 5, 1.8, 0, Math.PI * 2);
+    ctx.arc(4, 5, 1.8, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Head
+    ctx.fillStyle = '#fed7aa';
+    ctx.beginPath();
+    ctx.arc(1, -9, 9.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Mustache & Eye
+    ctx.fillStyle = '#451a03';
+    ctx.fillRect(3, -7, 7, 3);
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(4, -12, 2.5, 4);
+
+    // Iconic Red Mario Cap & Brim
+    ctx.fillStyle = '#dc2626';
+    ctx.beginPath();
+    ctx.arc(0, -12, 9.5, Math.PI, 0);
+    ctx.fill();
+    ctx.fillRect(-2, -14, 14, 3.5);
+
+    ctx.restore();
+
+    // Orbiting Baby Luma Companion trailing behind Mario!
+    const lumaAngle = gameState.time * 0.08;
+    const lx = p.body.position.x - Math.cos(p.upAngle + Math.PI / 2) * 26 * p.facing + Math.cos(lumaAngle) * 6;
+    const ly = p.body.position.y - Math.sin(p.upAngle + Math.PI / 2) * 26 * p.facing + Math.sin(lumaAngle) * 6;
+    drawStarShape(lx, ly, 5, 9, 4.5, '#fef08a', '#f59e0b');
+  }
+
+  function renderWorld() {
+    renderBackground();
+
+    ctx.save();
+    const shakeX = (Math.random() - 0.5) * gameState.camera.shake;
+    const shakeY = (Math.random() - 0.5) * gameState.camera.shake;
+
+    ctx.translate(viewWidth * 0.5 + shakeX, viewHeight * 0.5 + shakeY);
+    ctx.scale(gameState.camera.zoom, gameState.camera.zoom);
+    ctx.translate(-gameState.camera.x, -gameState.camera.y);
+
+    // Render Planetoids & Gravity Halos
+    for (const planet of gameState.planetoids) {
+      renderPlanetoid(planet);
+    }
+
+    // Render Launch Stars
+    for (const ls of gameState.launchStars) {
+      renderLaunchStar(ls);
+    }
+
+    // Render Collectibles
+    for (const c of gameState.collectibles) {
+      renderCollectible(c);
+    }
+
+    // Render Meteor Boulders
+    for (const b of gameState.boulders) {
+      renderBoulder(b);
+    }
+
+    // Render Enemies & Boss
+    for (const enemy of gameState.enemies) {
+      renderEnemy(enemy);
+    }
+    renderBoss();
+
+    // Render Mario & Luma
+    renderMario();
+
+    // Render Particles
+    for (const pt of gameState.particles) {
+      ctx.globalAlpha = pt.life / pt.maxLife;
+      ctx.fillStyle = pt.color;
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    ctx.restore();
+  }
+
+  // ==========================================================================
+  // 8. INPUT HANDLERS & UI MODAL CONTROLS
+  // ==========================================================================
+  window.addEventListener('keydown', (e) => {
+    const code = e.code;
+    if (code === 'ArrowLeft' || code === 'KeyA') keys.left = true;
+    if (code === 'ArrowRight' || code === 'KeyD') keys.right = true;
+    if (code === 'Space' || code === 'ArrowUp' || code === 'KeyW') {
+      if (!keys.jump) keys.jumpJustPressed = true;
+      keys.jump = true;
+    }
+    if (code === 'ShiftLeft' || code === 'ShiftRight' || code === 'KeyX' || code === 'KeyE') {
+      keys.spinJustPressed = true;
+    }
+  });
+
+  window.addEventListener('keyup', (e) => {
+    const code = e.code;
+    if (code === 'ArrowLeft' || code === 'KeyA') keys.left = false;
+    if (code === 'ArrowRight' || code === 'KeyD') keys.right = false;
+    if (code === 'Space' || code === 'ArrowUp' || code === 'KeyW') keys.jump = false;
+  });
+
+  // Touch Controls Binding
+  function bindTouchButton(id, onDown, onUp) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      onDown();
+    });
+    el.addEventListener('pointerup', (e) => {
+      e.preventDefault();
+      if (onUp) onUp();
+    });
+    el.addEventListener('pointerleave', () => {
+      if (onUp) onUp();
+    });
+  }
+
+  bindTouchButton('touchLeft', () => { keys.left = true; }, () => { keys.left = false; });
+  bindTouchButton('touchRight', () => { keys.right = true; }, () => { keys.right = false; });
+  bindTouchButton('touchJump', () => { keys.jump = true; keys.jumpJustPressed = true; }, () => { keys.jump = false; });
+  bindTouchButton('touchSpin', () => { keys.spinJustPressed = true; });
+
+  // UI Menu & Modal Controls
+  const galaxyMenuModal = document.getElementById('galaxyMenuModal');
+  const resultModal = document.getElementById('resultModal');
+  const hudOverlay = document.getElementById('hudOverlay');
+  const touchControls = document.getElementById('touchControls');
+
+  function startSelectedGalaxy(idx) {
+    gameState.started = true;
+    galaxyMenuModal.classList.add('hidden');
+    resultModal.classList.add('hidden');
+    resultModal.classList.remove('flex');
+    hudOverlay.classList.remove('hidden');
+    touchControls.classList.remove('hidden');
+    loadGalaxy(idx);
+  }
+
+  function openResultModal(isGrandStar) {
+    const allCleared = gameState.starsCollected.every(Boolean);
+    document.getElementById('resultBadge').textContent = isGrandStar ? '🌟' : '⭐';
+    document.getElementById('resultTitle').textContent = isGrandStar
+      ? 'YOU GOT A GRAND STAR!'
+      : 'YOU GOT A POWER STAR!';
+    document.getElementById('resultDesc').textContent = allCleared
+      ? 'Incredible! You restored all Power Stars across the cosmos!'
+      : `Star Bits: ${gameState.starBits} • Ready to blast off to the next galaxy?`;
+
+    const nextBtn = document.getElementById('btnResultNext');
+    nextBtn.textContent = allCleared ? 'Play Again (Galaxy 1)' : 'Next Galaxy →';
+
+    resultModal.classList.remove('hidden');
+    resultModal.classList.add('flex');
+  }
+
+  document.querySelectorAll('.galaxy-card').forEach((card) => {
+    card.addEventListener('click', () => {
+      const idx = parseInt(card.getAttribute('data-galaxy'), 10);
+      startSelectedGalaxy(idx);
+    });
+  });
+
+  document.getElementById('btnQuickPlay').addEventListener('click', () => {
+    startSelectedGalaxy(gameState.galaxyIndex);
+  });
+
+  document.getElementById('btnMenuOpen').addEventListener('click', () => {
+    gameState.paused = true;
+    galaxyMenuModal.classList.remove('hidden');
+  });
+
+  document.getElementById('btnRestartLevel').addEventListener('click', () => {
+    loadGalaxy(gameState.galaxyIndex);
+  });
+
+  document.getElementById('btnAudioToggle').addEventListener('click', () => {
+    audio.toggleMute();
+  });
+
+  document.getElementById('btnResultNext').addEventListener('click', () => {
+    const nextIdx = (gameState.galaxyIndex + 1) % GALAXIES.length;
+    startSelectedGalaxy(nextIdx);
+  });
+
+  document.getElementById('btnResultMenu').addEventListener('click', () => {
+    resultModal.classList.add('hidden');
+    resultModal.classList.remove('flex');
+    galaxyMenuModal.classList.remove('hidden');
+  });
+
+  // ==========================================================================
+  // 9. MAIN ANIMATION LOOP
+  // ==========================================================================
+  // Pre-load Galaxy 1 scenery behind the title screen
+  loadGalaxy(0);
+  gameState.started = false;
+  audio.stopMusic();
+
+  function gameLoop() {
+    updateSimulation();
+    renderWorld();
+    requestAnimationFrame(gameLoop);
+  }
+
+  requestAnimationFrame(gameLoop);
+});
+</script>
 </body>
 </html>
